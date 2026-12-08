@@ -9,7 +9,9 @@ by **Alex Arrufat** (MIT), from Ghostty's GLSL shader API to kitty's slang
 custom-shader API. All credit for the idea, the look and the original drawing
 code goes to him.
 
-![Lantern Cursor in kitty](assets/demo.png)
+![Lantern Cursor in kitty](assets/demo.gif)
+
+[Watch the MP4](assets/demo.mp4) · recorded in kitty 0.51.1
 
 ## Effects
 
