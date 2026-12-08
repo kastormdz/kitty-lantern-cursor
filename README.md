@@ -1,13 +1,14 @@
 # Lantern Cursor for kitty
 
 A cursor shader for [kitty](https://sw.kovidgoyal.net/kitty/) that lights the
-text around your cursor like a lantern, with a soft glow and embers rising as
-you type. Everything is drawn in your cursor's colour, so it fits any theme.
+text around your cursor like a lantern. It glows, leaves a trail when the cursor
+jumps, and throws embers while you type. Everything is drawn in the cursor's
+colour, so it fits whatever theme you already use.
 
-This is a port of **[ghostty-lantern-cursor](https://github.com/AlexArrufat/ghostty-lantern-cursor)**
-by **Alex Arrufat** (MIT), from Ghostty's GLSL shader API to kitty's slang
-custom-shader API. All credit for the idea, the look and the original drawing
-code goes to him.
+I ported [ghostty-lantern-cursor](https://github.com/AlexArrufat/ghostty-lantern-cursor)
+by Alex Arrufat from Ghostty's GLSL shader API to kitty's slang custom shaders.
+The idea, the look and the original drawing code are his. The original is MIT
+licensed, and so is this port.
 
 ![Lantern Cursor in kitty](assets/demo.gif)
 
@@ -15,49 +16,46 @@ code goes to him.
 
 ## Effects
 
-| Effect | Status in this port | How |
+| Effect | Status | What it does |
 |---|---|---|
-| **Lantern** | ✅ | Text near the cursor takes the cursor's colour while you type |
-| **Glow** | ✅ | A soft halo breathes around the cursor |
-| **Embers** | ✅ | Embers rise from the cursor while you type, with a burst along jumps |
-| **Trail** | ✅ native | kitty's built-in `cursor_trail` does the glide and the trail |
+| Lantern | Yes | Text near the cursor takes the cursor's colour while you type |
+| Glow | Yes | A soft halo breathes around the cursor |
+| Embers | Yes | Embers rise from the cursor while you type, with a burst on jumps |
+| Trail | Native | kitty's built-in `cursor_trail` does the glide and the trail |
 
 ## What is not ported, and why
 
-kitty custom shaders run at the very end of the render pipeline: the cursor is
-already drawn, and the only cursor geometry exposed to shaders lives in the
-`cursor_trail_*` uniforms, which are zero while the trail is inactive. That
-rules out a literal port of a few things:
+Ghostty hides the real cursor and draws a copy that glides. kitty draws the
+cursor before the shader, and its own trail already gives a smooth glide, so
+the port uses that. Rounded corners and hollow outlines are out for the same
+reason: the cursor is already rasterised by the time the shader runs.
 
-- **Cursor slide with the glyph travelling with it.** Ghostty hides the real
-  cursor and draws a copy that glides. kitty draws the cursor before the shader
-  and its own trail already provides a smooth glide, so the port uses that
-  instead.
-- **Rounded cursor corners and hollow-cursor outline.** Same reason: the cursor
-  is already rasterised by the time the shader runs.
-- **Focus flash anchored to the cursor at rest.** There is no cursor uniform
-  when the trail is inactive, so a focus event cannot reliably find the cursor.
-- **New-line smart timing and redraw skips.** Those depend on Ghostty uniforms
-  (`iTimeCursorChange`, cursor visibility, focus) that kitty does not expose.
+A focus flash anchored to the cursor at rest is also out. There is no cursor
+uniform when the trail is inactive, so a focus event cannot reliably find the
+cursor. New-line timing and redraw skips depend on Ghostty uniforms
+(`iTimeCursorChange`, cursor visibility, focus) that kitty does not expose.
 
-The light effects only exist while a cursor trail is active, which in practice
-matches the original: the lantern and glow turn on when you type and fade out
-when you stop.
+The light effects only exist while a cursor trail is active. That matches the
+original: the lantern and glow turn on when you type and fade out when you
+stop.
 
 ## Requirements
 
-- **kitty 0.50 or newer** with custom shader support. Compiles against 0.50.0
-  and 0.51.1; developed against 0.51.1.
-- **shader-slang** (`slangc`) in `PATH`, or let the installer fetch a portable
-  copy with `--with-slang`. kitty calls it when loading custom shaders.
+You need kitty 0.50 or newer with custom shader support. The shader compiles
+against 0.50.0 and 0.51.1, and 0.51.1 is what I use day to day.
+
+You also need `slangc` in `PATH`. kitty calls it when it loads a custom shader.
+On Arch Linux:
 
 ```sh
-# Arch Linux
 sudo pacman -S shader-slang
 ```
 
+If you would rather not install it system-wide, the installer can fetch a
+portable copy with `--with-slang` (more on that below).
+
 kitty only exposes cursor geometry while a trail is active, so `cursor_trail`
-must be enabled and `cursor_trail_start_threshold` should be `0`.
+has to be enabled and `cursor_trail_start_threshold` should be `0`.
 
 ## Install
 
@@ -67,13 +65,13 @@ cd kitty-lantern-cursor
 ./scripts/install.sh
 ```
 
-That is the whole install. The script copies the shader and pipeline into
-`~/.config/kitty/shaders/`, writes `lantern-cursor.conf` with the right options
-(including the critical `cursor_trail_start_threshold 0`), and adds an
-`include lantern-cursor.conf` line to `kitty.conf` after backing it up. It is
-idempotent, so running it again does not duplicate anything.
+That's the whole install. The script copies the shader and pipeline into
+`~/.config/kitty/shaders/`, writes `lantern-cursor.conf` with the options the
+shader needs (including `cursor_trail_start_threshold 0`), and adds an
+`include lantern-cursor.conf` line to `kitty.conf` after backing it up. Run it
+again and it won't duplicate anything.
 
-If `slangc` is missing, either install it with your package manager
+If `slangc` is not in `PATH`, either install it with your package manager
 (`sudo pacman -S shader-slang` on Arch Linux) or let the installer fetch a
 portable compiler and link it into `~/.local/bin`:
 
@@ -81,7 +79,7 @@ portable compiler and link it into `~/.local/bin`:
 ./scripts/install.sh --with-slang
 ```
 
-Reload kitty with `ctrl+shift+f5` (or restart it). To undo everything:
+Reload kitty with `ctrl+shift+f5`, or restart it. To undo everything:
 
 ```sh
 ./scripts/install.sh --uninstall
@@ -90,7 +88,7 @@ Reload kitty with `ctrl+shift+f5` (or restart it). To undo everything:
 ### Manual install
 
 If you prefer to wire it by hand, copy `kitty/lantern-cursor.slang` and
-`kitty/lantern-cursor.pipeline` into `~/.config/kitty/shaders/` and add to
+`kitty/lantern-cursor.pipeline` into `~/.config/kitty/shaders/` and add this to
 `kitty.conf`:
 
 ```conf
@@ -99,12 +97,12 @@ cursor_trail_start_threshold 0
 custom_shaders lantern-cursor
 ```
 
-`cursor_trail_start_threshold 0` is important: the default is `2`, which skips
-trails for one-cell moves, and even `1` did not fire reliably on a software
-renderer in testing. With `0` every cursor move starts the trail, so the shader
-sees the cursor on every keystroke.
+Don't skip the `0`. The default is `2`, which skips trails for one-cell moves,
+and even `1` did not fire reliably on a software renderer in my tests. With
+`0`, every cursor move starts the trail, so the shader sees the cursor on every
+keystroke.
 
-Reload kitty with `ctrl+shift+f5` (or restart it).
+Reload kitty with `ctrl+shift+f5`, or restart it.
 
 ## Quick demo
 
@@ -113,12 +111,13 @@ Reload kitty with `ctrl+shift+f5` (or restart it).
 ```
 
 It launches kitty with an isolated config and a typing loop, so you can see the
-effect without touching your `kitty.conf`. Needs `slangc` in `PATH` (or `SLANGC`).
+effect without touching your `kitty.conf`. It needs `slangc` in `PATH` (or
+`SLANGC`).
 
 ## Tuning
 
-Every `static const` in the shader can be overridden from the pipeline with a
-`var` directive, without editing the shader. For example:
+The pipeline can override every `static const` in the shader with a `var`
+directive, so you don't have to edit the shader. Like this:
 
 ```conf
 startgroup
@@ -143,27 +142,27 @@ endgroup
 | Embers | `EMBER_RATE`, `EMBER_LIFETIME`, `EMBER_INTENSITY`, `EMBER_SIZE`, `EMBER_BIG_CHANCE`, `EMBER_BIG_SIZE`, `EMBER_SPARKLE_CHANCE`, `EMBER_RISE`, `EMBERS_FALL`, `EMBER_DRIFT`, `EMBER_JUMP_COUNT`, `EMBER_INERTIA` |
 | Cell geometry | `TYPING_CELLS`, `CELL_ASPECT` |
 
-`animation_stop 1300` must stay above `LIGHT_END + EMBER_LIFETIME` (0.4 + 0.6 s
-by default), otherwise the last embers are cut off.
+`animation_stop 1300` has to stay above `LIGHT_END + EMBER_LIFETIME` (0.4 + 0.6 s
+by default). Otherwise the last embers get cut off.
 
 ## How it works
 
 - The pipeline subscribes to `cursor-trail-move`, which only fires on cursor
-  movement with `cursor_trail_start_threshold 0`; kitty runs the shader for
+  movement with `cursor_trail_start_threshold 0`. kitty runs the shader for
   1.3 s after the last move, capped at 60 fps by `animation_step 16`.
-- `cursor_trail 30` is the default: it stays responsive to human typing
-  (55 of 61 sampled frames stayed active in testing) while ignoring cursors
-  that redraw faster than 30 ms, which saves GPU in TUIs.
+- `cursor_trail 30` is the default. It stays responsive to human typing (55 of
+  61 sampled frames stayed active in my tests) while ignoring cursors that
+  redraw faster than 30 ms, which saves GPU in TUIs.
 - When the native trail ends, `cursor_trail_history` keeps the last positions,
   so the light and the embers finish their fade instead of being cut off.
 - `d.cursor_trail_edge`, `d.cursor_trail_prev_edge`, `d.cursor_trail_age` and
-  `d.cursor_trail_color` provide the cursor rectangle, its colour and the time
-  since the last move.
+  `d.cursor_trail_color` give the shader the cursor rectangle, its colour and
+  the time since the last move.
 - The shader samples `t.backbuffer` to tell glyph ink from the cell background,
-  the same trick the Ghostty shader uses with `iChannel0`, then tints the text
-  (lantern) and adds the halo (glow) and the embers.
-- kitty works in linear RGB; the shader converts to sRGB for the original
-  maths and back, so the thresholds and colours of the original carry over.
+  the same trick the Ghostty shader uses with `iChannel0`. It tints the text,
+  adds the halo and draws the embers.
+- kitty works in linear RGB. The shader converts to sRGB for the original maths
+  and back, so the original thresholds and colours carry over.
 
 ## Compile check
 
@@ -176,17 +175,21 @@ version and compiles the shader module with `slangc`, the same way kitty does.
 
 ## Credits
 
-- **Alex Arrufat** — [ghostty-lantern-cursor](https://github.com/AlexArrufat/ghostty-lantern-cursor),
-  the original shader, settings and effects. This port would not exist without it.
-- **Kovid Goyal and kitty contributors** for custom shaders, the cursor trail
-  and the shader API.
-- **sahaj-b** — [cursor-shaders](https://github.com/sahaj-b/cursor-shaders),
-  which showed that Ghostty cursor shaders can be ported to kitty.
-- Integer hash: lowbias32 by Chris Wellons. Box distance after Inigo Quilez's
-  2D distance functions. The trail idea is inspired by [Neovide](https://neovide.dev/).
+Alex Arrufat wrote [ghostty-lantern-cursor](https://github.com/AlexArrufat/ghostty-lantern-cursor).
+The idea, the look and the original drawing code are his. This port would not
+exist without that repo.
 
-kitty's own shader code is GPLv3 and is used here only through its public
-custom-shader API; this port is an independent MIT-licensed work.
+Kovid Goyal and the kitty contributors built custom shaders, the cursor trail
+and the shader API this port runs on.
+
+[sahaj-b's cursor-shaders](https://github.com/sahaj-b/cursor-shaders) showed
+that Ghostty cursor shaders can be ported to kitty.
+
+The integer hash is lowbias32 by Chris Wellons. The box distance follows Inigo
+Quilez's 2D distance functions. The trail idea comes from [Neovide](https://neovide.dev/).
+
+kitty's own shader code is GPLv3. This port only uses its public custom-shader
+API and is an independent MIT-licensed work.
 
 ## License
 
@@ -195,8 +198,11 @@ same license and the original copyright notice.
 
 ## Status
 
-Experimental `0.3.1`. Compiles against kitty 0.50.0 and 0.51.1, the pipeline
-builds with kitty 0.51.1's own builder (`slang` → GLSL, wrapper included) and
-the generated GLSL passes `glslangValidator`. The lantern and the glow were
-verified end-to-end in kitty 0.51.1 on Xvfb and visually on a real GPU.
-Bug reports and pull requests are welcome.
+Experimental, `0.3.1`. It compiles against kitty 0.50.0 and 0.51.1, the
+pipeline builds with kitty 0.51.1's own builder (`slang` to GLSL, wrapper
+included), and the generated GLSL passes `glslangValidator`. I verified the
+lantern and the glow end to end in kitty 0.51.1 on Xvfb, and visually on a real
+GPU.
+
+If something looks wrong, open an issue with your kitty version and a
+screenshot.
