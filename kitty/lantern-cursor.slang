@@ -105,8 +105,9 @@ effect_reach(float2 cell) {
 }
 
 static float3
-screen_at(float2 p, float2 dims, KittyTexture bb) {
+screen_at(float2 p, float2 dims, float4 viewport, KittyTexture bb) {
     float2 uv = float2(p.x, dims.y - p.y) / dims;
+    uv = viewport.xy + uv * viewport.zw;
     return srgb_from_linear(bb.Sample(uv).rgb);
 }
 
@@ -116,26 +117,26 @@ ink_on_text(float3 c, float3 bg) {
 }
 
 static float4
-cell_background(float2 p, float2 head_cell, float2 cell, float2 dims, KittyTexture bb) {
+cell_background(float2 p, float2 head_cell, float2 cell, float2 dims, float4 viewport, KittyTexture bb) {
     float2 top_left = head_cell + floor((p - head_cell) / cell) * cell;
-    float3 left = screen_at(top_left + float2(1.0, 1.0), dims, bb);
-    float3 right = screen_at(top_left + float2(cell.x - 1.0, 1.0), dims, bb);
+    float3 left = screen_at(top_left + float2(1.0, 1.0), dims, viewport, bb);
+    float3 right = screen_at(top_left + float2(cell.x - 1.0, 1.0), dims, viewport, bb);
     return float4(left, 1.0 - smoothstep(0.02, 0.08, length(left - right)));
 }
 
 static float3
-row_background(float2 head_cell, float2 cell, float2 dims, KittyTexture bb, float3 fallback) {
-    float4 right = cell_background(head_cell + float2(1.5, 0.5) * cell, head_cell, cell, dims, bb);
+row_background(float2 head_cell, float2 cell, float2 dims, float4 viewport, KittyTexture bb, float3 fallback) {
+    float4 right = cell_background(head_cell + float2(1.5, 0.5) * cell, head_cell, cell, dims, viewport, bb);
     if (right.a > 0.5) return right.rgb;
-    float4 left = cell_background(head_cell + float2(-0.5, 0.5) * cell, head_cell, cell, dims, bb);
+    float4 left = cell_background(head_cell + float2(-0.5, 0.5) * cell, head_cell, cell, dims, viewport, bb);
     return left.a > 0.5 ? left.rgb : fallback;
 }
 
 static float4
-pixel_background(float2 p, float2 head_cell, float2 cell, float2 dims, KittyTexture bb, float3 fallback) {
+pixel_background(float2 p, float2 head_cell, float2 cell, float2 dims, float4 viewport, KittyTexture bb, float3 fallback) {
     bool in_head = all(floor((p - head_cell) / cell) == float2(0.0));
-    if (in_head) return float4(row_background(head_cell, cell, dims, bb, fallback), 1.0);
-    return cell_background(p, head_cell, cell, dims, bb);
+    if (in_head) return float4(row_background(head_cell, cell, dims, viewport, bb, fallback), 1.0);
+    return cell_background(p, head_cell, cell, dims, viewport, bb);
 }
 
 static float
@@ -210,7 +211,7 @@ draw_ember(float3 c, float2 p, uint seed, float age, float2 at, float2 pull, flo
 }
 
 static float3
-draw_cursor(float3 c, float2 p, float2 dims, KittyTexture bb, KittyCustomShaderData d,
+draw_cursor(float3 c, float2 p, float2 dims, float4 viewport, KittyTexture bb, KittyCustomShaderData d,
             float4 edge, float4 prev_edge, float since_change) {
     float4 cur = cursor_rect(edge, dims);
     float2 half_size = cur.zw * 0.5;
@@ -239,7 +240,7 @@ draw_cursor(float3 c, float2 p, float2 dims, KittyTexture bb, KittyCustomShaderD
         float2 scale = float2(1.0, reach / (max(LANTERN_RANGE_Y, 1e-3) * cell.y));
         float dist = sd_box((p - head) * scale, half_size * scale);
         if (dist < reach) {
-            float4 bgc = pixel_background(p, head_cell, cell, dims, bb, bg);
+            float4 bgc = pixel_background(p, head_cell, cell, dims, viewport, bb, bg);
             float ink = text_ink(c, bgc);
             if (ink > 0.0) {
                 float text_luma = luma(c);
@@ -361,7 +362,7 @@ fragment_main(float4 color, KittyTextures t, KittyCustomShaderData d) {
         return color;
 
     float3 before = srgb_from_linear(color.rgb);
-    float3 after = draw_cursor(before, p, dims, t.backbuffer, d, edge, prev_edge, age);
+    float3 after = draw_cursor(before, p, dims, t.viewport, t.backbuffer, d, edge, prev_edge, age);
     if (any(after != before)) color.rgb = linear_from_srgb(after);
     return color;
 }
