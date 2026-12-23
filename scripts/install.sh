@@ -123,18 +123,17 @@ run mkdir -p "$shaders_dir"
 run cp "$root/kitty/lantern-cursor.slang" "$root/kitty/lantern-cursor.pipeline" "$shaders_dir/"
 say "Shaders: $shaders_dir"
 
-conf_body='cursor_trail 30
+if [ "$no_config" = 0 ]; then
+    conf_body='cursor_trail 30
 cursor_trail_start_threshold 0
 cursor_trail_decay 0.1 0.4
 custom_shaders lantern-cursor'
-if [ "$dry_run" = 1 ]; then
-    echo "+ write $conf_file"
-else
-    printf '%s\n' "$conf_body" > "$conf_file"
-fi
-say "Config: $conf_file"
-
-if [ "$no_config" = 0 ]; then
+    if [ "$dry_run" = 1 ]; then
+        echo "+ write $conf_file"
+    else
+        printf '%s\n' "$conf_body" > "$conf_file"
+    fi
+    say "Config: $conf_file"
     run mkdir -p "$config_dir"
     if [ ! -f "$main_conf" ]; then
         if [ "$dry_run" = 1 ]; then
@@ -158,7 +157,7 @@ if [ "$no_config" = 0 ]; then
         say "Added include to $main_conf"
     fi
 else
-    say "Not touching $main_conf (--no-config). Add: include lantern-cursor.conf"
+    say "Not touching $main_conf (--no-config). Add the shader options to your config manually."
 fi
 
 slang_ok=0
