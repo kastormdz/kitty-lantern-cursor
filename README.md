@@ -1,5 +1,7 @@
 # Lantern Cursor for kitty
 
+[![check](https://github.com/kastormdz/kitty-lantern-cursor/actions/workflows/check.yml/badge.svg)](https://github.com/kastormdz/kitty-lantern-cursor/actions/workflows/check.yml)
+
 A cursor shader for [kitty](https://sw.kovidgoyal.net/kitty/) that lights the
 text around your cursor like a lantern. It glows, leaves a trail when the cursor
 jumps, and throws embers while you type. Everything is drawn in the cursor's
@@ -172,6 +174,7 @@ by default). Otherwise the last embers get cut off.
 
 It downloads the `kitty_custom_shader_types` definitions for the running kitty
 version and compiles the shader module with `slangc`, the same way kitty does.
+CI runs it against kitty 0.50.0 and 0.51.1.
 
 ## Credits
 
@@ -198,7 +201,7 @@ same license and the original copyright notice.
 
 ## Status
 
-Experimental, `0.3.1`. It compiles against kitty 0.50.0 and 0.51.1, the
+Experimental, `0.3.2`. It compiles against kitty 0.50.0 and 0.51.1, the
 pipeline builds with kitty 0.51.1's own builder (`slang` to GLSL, wrapper
 included), and the generated GLSL passes `glslangValidator`. I verified the
 lantern and the glow end to end in kitty 0.51.1 on Xvfb, and visually on a real

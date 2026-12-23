@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.2
+
+- Map the backbuffer sampling through the group viewport (`t.viewport`), so a
+  pipeline group with a restricted viewport samples the correct region. The
+  default full-window pipeline is unchanged.
+- Added a GitHub Actions workflow that compiles the shader against kitty
+  0.50.0 and 0.51.1 and checks the shell scripts.
+- Installer: `--no-config` no longer writes `lantern-cursor.conf`; it only
+  copies the shader files and installs the portable `slangc`.
+
 ## 0.3.1
 
 Review pass: logic, performance and installer hardening.
