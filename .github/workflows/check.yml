@@ -13,7 +13,7 @@ jobs:
       matrix:
         kitty: ["0.50.0", "0.51.1"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install slangc
         run: |
