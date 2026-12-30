@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.3
+
+- One-command install: `curl -fsSL https://raw.githubusercontent.com/kastormdz/kitty-lantern-cursor/main/install.sh | bash`.
+  The root `install.sh` downloads the repo tarball and runs `scripts/install.sh`
+  with the same flags.
+- Installer: detect the distro and package manager, check `kitty` (0.50+),
+  `slangc`, `curl` and `tar`, and print the matching package command. New
+  `--install-deps` flag installs `kitty` and `slangc` with the distro package
+  manager, falling back to the portable compiler when no package exists.
+- README: curl install commands and `--install-deps`.
+
 ## 0.3.2
 
 - Map the backbuffer sampling through the group viewport (`t.viewport`), so a

@@ -53,13 +53,39 @@ On Arch Linux:
 sudo pacman -S shader-slang
 ```
 
-If you would rather not install it system-wide, the installer can fetch a
-portable copy with `--with-slang` (more on that below).
+If you would rather not install it system-wide, or your distro has no
+`shader-slang` package, the installer can fetch a portable copy with
+`--with-slang` (more on that below).
+
+The curl installer needs `curl` and `tar`. The script checks for them and
+prints the package command for your distro if they are missing.
 
 kitty only exposes cursor geometry while a trail is active, so `cursor_trail`
 has to be enabled and `cursor_trail_start_threshold` should be `0`.
 
 ## Install
+
+One command:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kastormdz/kitty-lantern-cursor/main/install.sh | bash
+```
+
+With the portable compiler:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kastormdz/kitty-lantern-cursor/main/install.sh | bash -s -- --with-slang
+```
+
+The installer checks `kitty` and `slangc` first and prints the right command
+for your distro if something is missing. `--install-deps` lets it install them
+with your package manager (it uses `sudo`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/kastormdz/kitty-lantern-cursor/main/install.sh | bash -s -- --with-slang --install-deps
+```
+
+Or clone the repo and run it from there:
 
 ```sh
 git clone https://github.com/kastormdz/kitty-lantern-cursor.git
@@ -201,7 +227,7 @@ same license and the original copyright notice.
 
 ## Status
 
-Experimental, `0.3.2`. It compiles against kitty 0.50.0 and 0.51.1, the
+Experimental, `0.3.3`. It compiles against kitty 0.50.0 and 0.51.1, the
 pipeline builds with kitty 0.51.1's own builder (`slang` to GLSL, wrapper
 included), and the generated GLSL passes `glslangValidator`. I verified the
 lantern and the glow end to end in kitty 0.51.1 on Xvfb, and visually on a real
