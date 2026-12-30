@@ -7,6 +7,7 @@ data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/kitty-lantern-cursor"
 bin_dir="$HOME/.local/bin"
 slang_version="2026.23.1"
 with_slang=0
+install_deps=0
 no_config=0
 uninstall=0
 purge=0
@@ -17,6 +18,7 @@ usage() {
 Usage: scripts/install.sh [options]
 
   --with-slang          download shader-slang into ~/.local/share and link slangc
+  --install-deps        install kitty and slangc with the distro package manager (uses sudo)
   --slang-version VER   shader-slang version to fetch (default 2026.23.1)
   --no-config           copy files only; do not touch kitty.conf
   --config-dir DIR      kitty config directory (default: ~/.config/kitty)
@@ -30,6 +32,7 @@ EOF
 while [ $# -gt 0 ]; do
     case "$1" in
         --with-slang) with_slang=1 ;;
+        --install-deps) install_deps=1 ;;
         --slang-version) shift; slang_version="${1:?missing version}" ;;
         --no-config) no_config=1 ;;
         --config-dir) shift; config_dir="${1:?missing directory}" ;;
@@ -64,6 +67,94 @@ backup_config() {
     local bak="$file.bak-$(date +%Y%m%d%H%M%S)-$$"
     run cp -p "$file" "$bak"
     say "Backup: $bak"
+}
+
+detect_distro() {
+    distro_id=""
+    distro_like=""
+    if [ -r /etc/os-release ]; then
+        . /etc/os-release
+        distro_id="${ID:-}"
+        distro_like="${ID_LIKE:-}"
+    fi
+    pkg=""
+    case " ${distro_id} ${distro_like} " in
+        *" arch "*|*" cachyos "*|*" endeavouros "*|*" manjaro "*) pkg="pacman" ;;
+        *" debian "*|*" ubuntu "*|*" linuxmint "*|*" pop "*) pkg="apt" ;;
+        *" fedora "*|*" rhel "*|*" centos "*|*" rocky "*|*" almalinux "*) pkg="dnf" ;;
+        *" opensuse "*|*" suse "*|*" sles "*) pkg="zypper" ;;
+        *" alpine "*) pkg="apk" ;;
+    esac
+    if [ -z "$pkg" ] && [ "$(uname -s)" = "Darwin" ]; then
+        pkg="brew"
+    fi
+    if [ -z "$pkg" ]; then
+        for c in pacman apt-get dnf zypper apk brew; do
+            if command -v "$c" >/dev/null 2>&1; then
+                case "$c" in
+                    apt-get) pkg="apt" ;;
+                    *) pkg="$c" ;;
+                esac
+                break
+            fi
+        done
+    fi
+    say "distro: ${distro_id:-unknown}${pkg:+ ($pkg)}"
+}
+
+install_pkg() {
+    if [ "$dry_run" = 1 ]; then
+        printf '+ %s\n' "$*"
+        return 0
+    fi
+    if [ "$1" = "brew" ] || [ "$(id -u)" = 0 ]; then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
+install_tool() {
+    case "$pkg" in
+        pacman) install_pkg pacman -S --needed --noconfirm "$1" ;;
+        apt) install_pkg apt-get update; install_pkg apt-get install -y "$1" ;;
+        dnf) install_pkg dnf install -y "$1" ;;
+        zypper) install_pkg zypper install -y "$1" ;;
+        apk) install_pkg apk add "$1" ;;
+        brew) install_pkg brew install "$1" ;;
+        *) say "WARNING: install $1 with your package manager." ;;
+    esac
+}
+
+install_kitty() {
+    case "$pkg" in
+        pacman|apt|dnf|zypper|apk) install_tool kitty ;;
+        brew) install_pkg brew install --cask kitty ;;
+        *)
+            say "WARNING: no supported package manager; install kitty 0.50+ from https://sw.kovidgoyal.net/kitty/binary/"
+            return 0
+            ;;
+    esac
+}
+
+kitty_hint() {
+    case "$pkg" in
+        pacman) say "  Arch Linux: sudo pacman -S kitty" ;;
+        apt) say "  Debian/Ubuntu: sudo apt-get install kitty (needs 0.50+; if your repo is older, use https://sw.kovidgoyal.net/kitty/binary/)" ;;
+        dnf) say "  Fedora: sudo dnf install kitty" ;;
+        zypper) say "  openSUSE: sudo zypper install kitty" ;;
+        apk) say "  Alpine: sudo apk add kitty" ;;
+        brew) say "  macOS: brew install --cask kitty" ;;
+        *) say "  Install kitty 0.50 or newer: https://sw.kovidgoyal.net/kitty/binary/" ;;
+    esac
+}
+
+slang_hint() {
+    case "$pkg" in
+        pacman) say "  Arch Linux: sudo pacman -S shader-slang" ;;
+        brew) say "  macOS: brew install shader-slang" ;;
+        *) say "  No shader-slang package for this distro; use --with-slang." ;;
+    esac
 }
 
 if [ "$uninstall" = 1 ]; then
@@ -105,18 +196,40 @@ fi
     exit 1
 }
 
+detect_distro
+
+kitty_ok=0
 if command -v kitty >/dev/null 2>&1; then
     kv="$(kitty --version 2>/dev/null | awk '{print $2}')"
     if [ -n "$kv" ]; then
         lowest="$(printf '%s\n%s\n' "0.50" "$kv" | sort -V | head -n1)"
-        if [ "$lowest" != "0.50" ]; then
-            say "WARNING: kitty $kv is older than 0.50; custom shaders need 0.50+."
-        else
+        if [ "$lowest" = "0.50" ]; then
+            kitty_ok=1
             say "kitty $kv"
+        else
+            say "WARNING: kitty $kv is older than 0.50; custom shaders need 0.50+."
         fi
     fi
 else
     say "WARNING: kitty not found in PATH; install kitty 0.50+ before using the shader."
+fi
+if [ "$kitty_ok" = 0 ]; then
+    if [ "$install_deps" = 1 ]; then
+        install_kitty
+        hash -r 2>/dev/null || true
+        if command -v kitty >/dev/null 2>&1; then
+            kv="$(kitty --version 2>/dev/null | awk '{print $2}')"
+            lowest="$(printf '%s\n%s\n' "0.50" "$kv" | sort -V | head -n1)"
+            if [ -n "$kv" ] && [ "$lowest" = "0.50" ]; then
+                kitty_ok=1
+                say "kitty $kv"
+            elif [ -n "$kv" ]; then
+                say "WARNING: kitty $kv is still older than 0.50; install a newer kitty from https://sw.kovidgoyal.net/kitty/binary/"
+            fi
+        fi
+    else
+        kitty_hint
+    fi
 fi
 
 run mkdir -p "$shaders_dir"
@@ -172,6 +285,29 @@ if [ -n "${SLANGC:-}" ]; then
         say "WARNING: SLANGC is set to $SLANGC but it is not executable"
     fi
 fi
+if [ "$slang_ok" = 0 ] && [ "$install_deps" = 1 ]; then
+    case "$pkg" in
+        pacman)
+            if pacman -Si shader-slang >/dev/null 2>&1; then
+                install_tool shader-slang
+                if [ "$dry_run" = 1 ]; then slang_ok=1; fi
+                hash -r 2>/dev/null || true
+                if command -v slangc >/dev/null 2>&1; then slang_ok=1; fi
+            fi
+            ;;
+        brew)
+            if brew info shader-slang >/dev/null 2>&1; then
+                install_pkg brew install shader-slang
+                if [ "$dry_run" = 1 ]; then slang_ok=1; fi
+                hash -r 2>/dev/null || true
+                if command -v slangc >/dev/null 2>&1; then slang_ok=1; fi
+            fi
+            ;;
+    esac
+    if [ "$slang_ok" = 0 ] && [ "$(uname -s)" = "Linux" ]; then
+        with_slang=1
+    fi
+fi
 
 if [ "$slang_ok" = 0 ] && [ "$with_slang" = 1 ]; then
     if [ "$(uname -s)" != "Linux" ]; then
@@ -183,6 +319,18 @@ if [ "$slang_ok" = 0 ] && [ "$with_slang" = 1 ]; then
         aarch64|arm64) slang_arch="aarch64" ;;
         *) echo "error: unsupported architecture for --with-slang: $(uname -m)" >&2; exit 1 ;;
     esac
+    for tool in curl tar; do
+        if ! command -v "$tool" >/dev/null 2>&1 && [ "$dry_run" = 0 ]; then
+            say "WARNING: $tool not found; needed to download the portable compiler."
+            if [ "$install_deps" = 1 ]; then
+                install_tool "$tool"
+                hash -r 2>/dev/null || true
+            else
+                say "  Install $tool with your package manager, or re-run with --install-deps."
+                exit 1
+            fi
+        fi
+    done
     bin_path="$data_dir/slang/bin/slangc"
     if [ -x "$bin_path" ]; then
         say "Portable slangc already present: $bin_path"
@@ -231,8 +379,8 @@ fi
 if [ "$slang_ok" = 0 ]; then
     say ""
     say "WARNING: slangc not found. kitty needs it to build custom shaders."
-    say "  Arch Linux: sudo pacman -S shader-slang"
-    say "  Any distro:   ./scripts/install.sh --with-slang"
+    slang_hint
+    say "  Or re-run this installer with --with-slang."
 fi
 
 case ":$PATH:" in
